@@ -1,0 +1,340 @@
+{
+  "uid": "homelab",
+  "title": "Homelab",
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "CPU and memory",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"cpu\")*100 FROM \"cpustat\" WHERE \"object\"='nodes' AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "alias": "CPU",
+          "resultFormat": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"memused\")/mean(\"memtotal\")*100 FROM \"memory\" WHERE \"object\"='nodes' AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "alias": "Memory",
+          "resultFormat": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Temperatures",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"temp\") FROM \"sensors\" WHERE \"feature\"='Tctl' AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "alias": "CPU",
+          "resultFormat": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"temp\") FROM \"disk_temp\" WHERE $timeFilter GROUP BY time($__interval), \"dev\" fill(none)",
+          "alias": "$tag_dev",
+          "resultFormat": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latency",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"ms\") FROM \"net\" WHERE $timeFilter GROUP BY time($__interval), \"target\" fill(none)",
+          "alias": "$tag_target",
+          "resultFormat": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Server traffic",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Mbits",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT non_negative_derivative(mean(\"receive\"), 1s)*8/1000000 FROM \"nics\" WHERE \"instance\"='nic0' AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "alias": "Received",
+          "resultFormat": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT non_negative_derivative(mean(\"transmit\"), 1s)*8/1000000 FROM \"nics\" WHERE \"instance\"='nic0' AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "alias": "Sent",
+          "resultFormat": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "CPU per container",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"cpu\")*100 FROM \"system\" WHERE \"object\"='lxc' AND $timeFilter GROUP BY time($__interval), \"host\" fill(none)",
+          "alias": "$tag_host",
+          "resultFormat": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Service response time",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"response_ms\") FROM \"kuma\" WHERE \"response_ms\" > 0 AND $timeFilter GROUP BY time($__interval), \"name\" fill(none)",
+          "alias": "$tag_name",
+          "resultFormat": "time_series"
+        }
+      ]
+    }
+  ]
+}

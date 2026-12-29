@@ -1,0 +1,25 @@
+# Overrides for the demo: made-up data instead of real servers. See the README for the command.
+name: homelab-monitoring-demo
+
+services:
+  influxdb:
+    ports: !reset []
+
+  collector: !reset null
+
+  simulator:
+    build: { context: ., dockerfile: demo/Dockerfile }
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_DB: homelab
+      INFLUX_USER: writer
+      INFLUX_PASSWORD: ${INFLUX_WRITE_PASSWORD}
+    depends_on:
+      influxdb: { condition: service_healthy }
+
+  dashboard:
+    environment:
+      PIHOLE_URL: http://simulator:8081
+      PIHOLE_PASSWORD: demo
+    volumes: !override
+      - ./config.example.toml:/config/config.toml:ro

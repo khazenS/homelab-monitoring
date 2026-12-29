@@ -1,0 +1,13 @@
+[Unit]
+Description=Send host sensors to InfluxDB
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/homelab-sensors.env
+ExecStart=/usr/local/bin/host-sensors.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

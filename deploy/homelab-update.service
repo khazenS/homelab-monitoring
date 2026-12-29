@@ -1,0 +1,8 @@
+[Unit]
+Description=Install the newest tested homelab-monitoring version
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homelab-monitoring/deploy/update.sh

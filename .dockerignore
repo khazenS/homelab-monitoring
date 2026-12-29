@@ -1,0 +1,6 @@
+*
+!dashboard
+!collector
+!demo
+!config.example.toml
+**/__pycache__

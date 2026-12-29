@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Unit tests
+        run: make test
+      - name: Shell scripts
+        run: make lint
+      - name: No secrets in the repository
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo
+
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the whole stack with demo data
+        run: make demo
+      - name: Every section has data
+        run: python3 tests/check_demo.py
+      - name: Logs
+        if: failure()
+        run: docker compose --env-file demo/demo.env -f compose.yaml -f compose.demo.yaml logs --tail 100
+
+  # The homelab follows the "live" branch, so only tested commits reach it.
+  release:
+    needs: [test, demo]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/live

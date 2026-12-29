@@ -1,0 +1,89 @@
+# What the dashboard shows. Copy to config.toml and edit. Secrets belong in .env.
+
+[host]
+name = "pve"
+nic = "nic0"                  # interface to graph, as named by Proxmox
+cpu_chip = "k10temp"          # AMD: k10temp / Tctl, Intel: coretemp / Package_id_0
+cpu_feature = "Tctl"
+system_storages = ["local", "local-lvm"]
+hidden_containers = []
+
+[[host.disks]]                # up to three fit in the server card
+dev = "nvme0"
+label = "NVMe"
+system = true                 # shows how full system_storages are
+warn = 60                     # °C
+crit = 70
+
+[[host.disks]]
+dev = "sda"
+label = "HDD 1"
+
+[[host.disks]]
+dev = "sdb"
+label = "HDD 2"
+
+[pi]
+name = "Raspberry Pi 3"
+
+[ups]
+mains_min_volts = 20          # below this the UPS runs on battery
+
+[dns]
+monitor = "Pi-hole"           # Uptime Kuma monitor used for the DNS response time
+
+# "monitor" is the exact monitor name in Uptime Kuma.
+# Icons: archive, bolt, box, cloud, globe, image, key, layers, lock, network, pulse, server, shield, tunnel
+
+[[groups]]
+name = "Services"
+services = [
+  { name = "Nextcloud", monitor = "Nextcloud", url = "https://cloud.example.com", icon = "cloud" },
+  { name = "Immich", monitor = "Immich", url = "https://photos.example.com", icon = "image" },
+  { name = "Vaultwarden", monitor = "Vaultwarden", url = "https://vault.example.com", icon = "key" },
+  { name = "Website", monitor = "Website", url = "https://example.com", icon = "globe" },
+]
+
+[[groups]]
+name = "Infrastructure"
+services = [
+  { name = "Proxmox", monitor = "Proxmox", url = "https://pve.example.com", icon = "server" },
+  { name = "Pi-hole", monitor = "Pi-hole", url = "https://pihole.example.com/admin", icon = "shield" },
+  { name = "Reverse proxy", monitor = "Reverse proxy", icon = "network" },
+  { name = "Tunnel", monitor = "Tunnel", icon = "tunnel" },
+]
+
+[[groups]]
+name = "Monitoring and power"
+services = [
+  { name = "Uptime Kuma", url = "https://status.example.com", icon = "pulse" },  # no monitor: checks the data feed
+  { name = "UPS mains", monitor = "UPS mains", icon = "bolt" },
+]
+
+# "layer" is written by agents/proxmox/host-sensors.sh
+[[backups]]
+name = "Containers"
+layer = "containers"
+monitor = "Backup: containers"
+schedule = "Daily 03:00"
+
+[[backups]]
+name = "Cloud files"
+layer = "container-103"
+monitor = "Backup: cloud files"
+schedule = "Daily 03:30"
+icon = "cloud"
+
+[[backups]]
+name = "Snapshots"
+layer = "snapshots"
+max_age_hours = 3             # no monitor: judged by the age of the last copy
+schedule = "Hourly"
+icon = "layers"
+
+[[backups]]
+name = "Off-site"
+layer = "offsite"
+monitor = "Backup: off-site"
+schedule = "Daily 04:30"
+icon = "lock"

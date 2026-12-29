@@ -1,0 +1,101 @@
+name: homelab-monitoring
+
+# Without a limit, container logs grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  influxdb:
+    image: influxdb:1.8@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "8086:8086"        # agents write here, with a password
+      - "8089:8089/udp"    # Proxmox metric server
+    environment:
+      INFLUXDB_DB: homelab
+      INFLUXDB_HTTP_AUTH_ENABLED: "true"
+      INFLUXDB_ADMIN_USER: admin
+      INFLUXDB_ADMIN_PASSWORD: ${INFLUX_ADMIN_PASSWORD:?set in .env}
+      INFLUXDB_WRITE_USER: writer
+      INFLUXDB_WRITE_USER_PASSWORD: ${INFLUX_WRITE_PASSWORD:?set in .env}
+      INFLUXDB_READ_USER: reader
+      INFLUXDB_READ_USER_PASSWORD: ${INFLUX_READ_PASSWORD:?set in .env}
+      INFLUXDB_UDP_ENABLED: "true"
+      INFLUXDB_UDP_BIND_ADDRESS: ":8089"
+      INFLUXDB_UDP_DATABASE: homelab
+      INFLUXDB_HTTP_LOG_ENABLED: "false"
+      INFLUXDB_DATA_QUERY_LOG_ENABLED: "false"
+      INFLUXDB_REPORTING_DISABLED: "true"
+    volumes:
+      - influxdb_data:/var/lib/influxdb
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8086/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  collector:
+    build: { context: ., dockerfile: collector/Dockerfile }
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      TZ: ${TZ:-UTC}
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_DB: homelab
+      INFLUX_USER: writer
+      INFLUX_PASSWORD: ${INFLUX_WRITE_PASSWORD}
+      KUMA_URL: ${KUMA_URL:-}
+      KUMA_API_KEY: ${KUMA_API_KEY:-}
+      GATEWAY: ${GATEWAY:-}
+      SPEEDTEST_HOURS: ${SPEEDTEST_HOURS:-}
+    depends_on:
+      influxdb: { condition: service_healthy }
+
+  dashboard:
+    build: { context: ., dockerfile: dashboard/Dockerfile }
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "${DASHBOARD_PORT:-80}:8080"
+    environment:
+      TZ: ${TZ:-UTC}
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_DB: homelab
+      INFLUX_USER: reader
+      INFLUX_PASSWORD: ${INFLUX_READ_PASSWORD}
+      PIHOLE_URL: ${PIHOLE_URL:-}
+      PIHOLE_PASSWORD: ${PIHOLE_PASSWORD:-}
+      GRAFANA_URL: ${GRAFANA_URL:-}
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+    depends_on:
+      influxdb: { condition: service_healthy }
+
+  grafana:
+    image: grafana/grafana@sha256:2d1f9ae67c1778d33e291d4c3c759cd8b650e67491f02533499eb950e075eeb5
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: ${TZ:-UTC}
+      INFLUX_READ_PASSWORD: ${INFLUX_READ_PASSWORD}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/homelab.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/dashboards:ro
+    depends_on:
+      influxdb: { condition: service_healthy }
+
+volumes:
+  influxdb_data:
+  grafana_data:

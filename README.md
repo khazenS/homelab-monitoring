@@ -114,7 +114,7 @@ The homelab pulls, nothing pushes into it. If a download fails, it tries again o
 ### Logs (optional)
 
 1. Set `COMPOSE_PROFILES=logs`, `LOGS_PASSWORD` and `LOGS_WRITE_PASSWORD` in `.env`, then run `docker compose up -d --build`.
-2. Copy `agents/logs` to every machine that should send logs. Create `/etc/log-agent.env` from the example and run `install.sh` as root. `install.sh remove` undoes it.
+2. Copy `agents/logs` to every machine that should send logs. Create `/etc/log-agent.env` from the example: it sets the group and the name to show. Then run `install.sh` as root. `install.sh remove` undoes it.
 
 The agent runs as root, because it reads the Docker socket. Logs travel over plain HTTP, so keep port 9428 inside the local network.
 

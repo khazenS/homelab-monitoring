@@ -14,13 +14,18 @@ transforms:
 
       if source == "docker_logs" {
         app = string(.label."com.docker.compose.service") ?? string(.container_name) ?? app
+        source = "docker: " + app
       } else if source == "journald" {
         app = string(.SYSLOG_IDENTIFIER) ?? string(._SYSTEMD_UNIT) ?? app
+        source = "journal: " + app
         priority = to_int(string(.PRIORITY) ?? "6") ?? 6
         level = if priority <= 3 { "error" } else if priority == 4 { "warn" } else { null }
       } else {
-        app = get_env_var("LOG_FILE_APP") ?? app
+        app = get_hostname() ?? app
       }
+      # One name for everything on this machine. The original name stays visible as the source.
+      name = get_env_var("LOG_NAME") ?? ""
+      if name != "" { app = name }
 
       text = raw
       word = null
@@ -81,7 +86,7 @@ transforms:
     type: filter
     inputs: [clean]
     condition: |
-      .message != "" && (includes(["warn", "error"], .level) || (.group == "apps" && .source != "journald"))
+      .message != "" && (includes(["warn", "error"], .level) || (.group == "apps" && !starts_with(string(.source) ?? "", "journal")))
 
 sinks:
   monitoring:

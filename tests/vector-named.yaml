@@ -1,0 +1,52 @@
+# Rules for a machine with LOG_GROUP=homelab and LOG_NAME="Next cloud". Run with "make test-agent".
+tests:
+  - name: "containers use the chosen name"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "ERROR: disk full", "source_type": "docker_logs", "container_name": "nc-1", "label": {"com.docker.compose.service": "app"}}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.app, "Next cloud")
+              assert_eq!(.source, "docker: app")
+              assert_eq!(.group, "homelab")
+              assert_eq!(.level, "error")
+  - name: "system services use the chosen name"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "Failed to start x.service", "source_type": "journald", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "systemd"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.app, "Next cloud")
+              assert_eq!(.source, "journal: systemd")
+  - name: "the log file uses the chosen name"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "{\"level\":3,\"app\":\"files\",\"message\":\"Locked\"}", "source_type": "file"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.app, "Next cloud")
+              assert_eq!(.source, "file")
+              assert_eq!(.level, "error")
+              assert_eq!(.message, "Locked")
+  - name: "homelab drops quiet container lines"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "GET / 200", "source_type": "docker_logs", "container_name": "nc-1", "label": {"com.docker.compose.service": "app"}}
+    no_outputs_from: [useful]

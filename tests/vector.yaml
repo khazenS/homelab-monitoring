@@ -242,20 +242,6 @@ tests:
           - type: vrl
             source: |
               assert_eq!(.level, "error")
-  - name: "nextcloud level 3 is an error"
-    inputs:
-      - insert_at: clean
-        type: vrl
-        source: |
-          . = {"message": "{\"level\":3,\"app\":\"files\",\"message\":\"Locked\"}", "source_type": "file"}
-    outputs:
-      - extract_from: useful
-        conditions:
-          - type: vrl
-            source: |
-              assert_eq!(.level, "error")
-              assert_eq!(.message, "Locked")
-              assert_eq!(.app, "nextcloud")
   - name: "nextcloud level 1 is info"
     inputs:
       - insert_at: clean

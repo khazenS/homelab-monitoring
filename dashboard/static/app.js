@@ -1,5 +1,6 @@
 import {$, $$, HourRings, NumberView, Rings, Sparkline, carousel, escapeHtml, format} from "/ui.js";
 import {icon} from "/icons.js";
+import {logCard} from "/logcard.js";
 
 const BLUE = "#86a8d4", STEEL = "#6985ae", SLATE = "#516a8a", GREEN = "#8fb39f", GREY = "#a6aebb";
 const GOOD = "var(--green)", WARN = "var(--orange)", BAD = "var(--red)";
@@ -29,19 +30,22 @@ let numbers, charts, rings, tiles = [], rows = {}, version, structure, lastUpdat
 function build(s) {
   const {layout} = s, services = s.services || [], groups = Map.groupBy(services, x => x.group);
   const half = Math.ceil((s.containers || []).length / 2);
+  const server = page("temp", "°C", "CPU", [metric("cpu", BLUE, "CPU", "last 3 hours", "%"), metric("mem", STEEL, "Memory", "", "%"),
+    metric("pool", SLATE, "Storage", "ZFS pool", "%", false), metric("power", GREY, "Power", "CPU package", "W")],
+  [...layout.disks.map(d => card(d.dev, escapeHtml(d.label), "°C")), card("uptime", "Uptime", "", true)]);
+  const pages = [...(layout.logs ? ["Server"] : []), "Network", "DNS"];
   $("#stage").innerHTML = `<div class="light"></div>
 <div class="head"><div class="title">Homelab</div><div class="clock"><b id="time"></b><span id="date"></span></div></div>
-<div class="glass host">${page("temp", "°C", "CPU", [metric("cpu", BLUE, "CPU", "last 3 hours", "%"), metric("mem", STEEL, "Memory", "", "%"),
-    metric("pool", SLATE, "Storage", "ZFS pool", "%", false), metric("power", GREY, "Power", "CPU package", "W")],
-  [...layout.disks.map(d => card(d.dev, escapeHtml(d.label), "°C")), card("uptime", "Uptime", "", true)])}</div>
-<div class="glass hero"><div class="car"><div class="trk">
+${layout.logs ? "" : `<div class="glass host">${server}</div>`}
+<div class="glass hero ${layout.logs ? "all" : ""}"><div class="car"><div class="trk">${layout.logs ? server : ""}
 ${page("online", "%", "online, 24 h", [metric("ping", BLUE, "Internet", "latency", "ms"), metric("gateway", STEEL, "Gateway", "local latency", "ms"),
     metric("rx", GREEN, "Traffic ↓", "received", "Mbps"), metric("tx", GREY, "Traffic ↑", "sent", "Mbps")],
   [card("today", "Received today", "GB"), card("busiest", "Busiest container", "", "small"), card("speed", "Line speed ↓", "Mbps"), card("outage", "Last outage", "", true)])}
 ${page("blocked-pct", "%", "blocked, 24 h", [metric("blocked", BLUE, "Blocked", "ads and trackers"), metric("cached", STEEL, "From cache", "", "%", false),
     metric("queries", GREEN, "All queries", "last 24 h"), metric("clients", GREY, "Clients", "using Pi-hole", "", false)],
   [card("top-domain", "Most blocked", "", "small"), card("top-client", "Busiest client", "", true), card("list", "Blocklist"), card("dns-ms", "DNS response", "ms")])}
-</div></div><div class="dots"><button aria-label="Network"></button><button aria-label="DNS"></button></div></div>
+</div></div><div class="dots">${pages.map(name => `<button aria-label="${name}"></button>`).join("")}</div></div>
+${layout.logs ? `<div class="glass card lc"><div class="hd"><b>Logs</b><a class="logl" href="/logs"><i></i><span id="logs-text"></span></a><a class="more" href="/logs">More ›</a></div><div class="ll"></div></div>` : ""}
 <div class="row2"><div class="glass card"><div class="hd"><b>${escapeHtml(layout.pi)}</b><span class="badge" id="voltage"></span></div>
   <div class="q4">${[["temp", "Temperature", "°C"], ["cpu", "CPU", "%"], ["mem", "Memory", "%"], ["disk", "Disk", "%"]].map(([id, title, unit]) =>
     `<div><span class="cap">${title}</span><b><span id="pi-${id}">–</span><span class="unit">${unit}</span></b></div>`).join("")}</div></div>
@@ -63,6 +67,7 @@ ${(s.containers || []).slice(from, from + half).map(c => `<div class="cr" data-n
   tiles = $$(".tile");
   rows = Object.fromEntries($$(".cr[data-name]").map(row => [row.dataset.name, $$("em", row).map(e => new NumberView(e))]));
   carousel($(".hero"));
+  if (layout.logs) logCard($(".lc"));
 }
 
 function set(id, value, limits) {
@@ -183,6 +188,16 @@ function problems(s) {
   return ["", "All good"];
 }
 
+function renderLogs(s) {
+  const link = $(".logl");
+  if (!link) return;
+  const errors = s.logs?.errors;
+  link.classList.toggle("bad", errors > 0);
+  link.classList.toggle("unk", !s.logs);
+  link.href = errors ? "/logs?group=&level=error" : "/logs";
+  text("logs-text", !s.logs ? "no data" : errors ? `${format(errors)} error${errors === 1 ? "" : "s"} in the last hour` : "no errors in the last hour");
+}
+
 function setFavicon(level) {
   const color = {bad: "#c8695f", warn: "#c9a35c"}[level] || "#6ba88a";
   $("#favicon").href = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1c1c1e"/><circle cx="32" cy="32" r="15" fill="${color}"/></svg>`);
@@ -190,7 +205,7 @@ function setFavicon(level) {
 }
 
 function render(s) {
-  renderHost(s); renderNetwork(s); renderDns(s); renderPi(s); renderServices(s);
+  renderHost(s); renderNetwork(s); renderDns(s); renderPi(s); renderServices(s); renderLogs(s);
   for (const c of s.containers || []) ["cpu", "mem", "disk"].forEach((key, i) => {
     const view = rows[c.name][i];
     view.set(c[key]);

@@ -66,6 +66,55 @@ def sample(t, counters, monitors, start):
     return [f"{line} {t}" for line in lines]
 
 
+# group, app, how often per minute, [(weight, level, text)]
+LOGS = [
+    ("apps", "website", 8, [(90, "info", "GET /{page} 200 {ms}ms"), (6, "warn", "slow query on /{page}: {ms}0ms"), (2, "error", "GET /{page} failed: database timeout\n    at Pool.query (/app/db.js:41:11)\n    at async handler (/app/routes/{page}.js:18:20)")]),
+    ("apps", "nextcloud", 4, [(95, "info", "PUT /remote.php/dav/files/demo/IMG_{n}.jpg 201"), (4, "warn", "Login failed: demo (Remote IP: 192.0.2.{ip})"), (1, "error", "IMG_{n}.jpg is locked")]),
+    ("apps", "immich", 3, [(80, "info", "Generated thumbnails for asset {n}"), (19, "debug", "Queue thumbnailGeneration: {ip} waiting"), (1, "error", "Unable to read metadata of IMG_{n}.heic")]),
+    ("homelab", "cloudflared", .3, [(80, "warn", "Connection to edge lost, retrying in {ip}s"), (20, "error", "Unable to reach the origin service: connection refused")]),
+    ("homelab", "systemd", .1, [(1, "error", "Failed to start backup.service")]),
+]
+
+
+def log_lines(since, until):
+    """Made-up log lines, spread over the given seconds."""
+    lines = []
+    for group, app, per_minute, texts in LOGS:
+        expected = (until - since) * per_minute / 60
+        for _ in range(int(expected) + (random.random() < expected % 1)):
+            _, level, text = random.choices(texts, [weight for weight, *_ in texts])[0]
+            at = random.uniform(since, until)
+            values = {"page": random.choice(["home", "orders", "profile", "search"]), "ms": random.randint(4, 90),
+                      "n": random.randint(1000, 9999), "ip": random.randint(2, 60)}
+            for name, value in values.items():
+                text = text.replace("{" + name + "}", str(value))
+            lines.append({"timestamp": f"{at:.6f}".replace(".", "") + "000", "message": text, "level": level, "app": app,
+                          "group": group, "host": app if group == "apps" else "pve", "source": "demo"})
+    return lines
+
+
+def send_logs(since, until):
+    lines = log_lines(since, until)
+    if not lines:
+        return
+    auth = base64.b64encode(f"writer:{os.environ['LOGS_PASSWORD']}".encode()).decode()
+    url = os.environ["LOGS_URL"] + "/insert/jsonline?_stream_fields=group,app,host&_msg_field=message&_time_field=timestamp"
+    request = urllib.request.Request(url, data="\n".join(map(json.dumps, lines)).encode(), headers={"Authorization": "Basic " + auth})
+    urllib.request.urlopen(request, timeout=30).close()
+
+
+def keep_logging(start):
+    since = start - 86400
+    while True:
+        now = time.time()
+        try:
+            send_logs(since, now)
+            since = now
+        except OSError as error:
+            print(f"sending logs failed: {error!r}", flush=True)
+        time.sleep(1)
+
+
 def slow_sample(t):
     """SMART, backups and speed test: written rarely in real life too."""
     today = t - (t % 86400)
@@ -125,6 +174,7 @@ def main():
     monitors = [item["monitor"] for item in items if item.get("monitor")]
 
     start = int(time.time()) // STEP * STEP
+    threading.Thread(target=keep_logging, args=(start,), daemon=True).start()
     counters, batch = Counters(), []
     for t in range(start - 86400, start, STEP):
         batch += sample(t, counters, monitors, start)

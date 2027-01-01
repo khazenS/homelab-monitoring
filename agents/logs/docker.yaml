@@ -1,0 +1,9 @@
+sources:
+  source_docker:
+    type: docker_logs
+    # Indented lines (stack traces) belong to the line before them.
+    multiline:
+      start_pattern: '^\S'
+      mode: continue_through
+      condition_pattern: '^\s'
+      timeout_ms: 300

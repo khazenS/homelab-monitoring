@@ -1,0 +1,277 @@
+# Rules for log levels, hidden secrets and filtering. Run with "make test-agent".
+tests:
+  - name: "plain text is info"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "listening on :8080", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "listening on :8080")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "go slog text"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "time=2027-01-01T00:00:00Z level=WARN msg=\"access: rejected\"", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "time=2027-01-01T00:00:00Z level=WARN msg=\"access: rejected\"")
+              assert_eq!(.level, "warn")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "level in brackets"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "2027-01-01 10:00:00 0 [Warning] Aborted connection 12", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "2027-01-01 10:00:00 0 [Warning] Aborted connection 12")
+              assert_eq!(.level, "warn")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "postgres"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "2027-01-01 UTC [44] ERROR:  relation \"x\" does not exist", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "2027-01-01 UTC [44] ERROR:  relation \"x\" does not exist")
+              assert_eq!(.level, "error")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "json with pino numbers"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "{\"level\":50,\"msg\":\"request failed\",\"err\":\"timeout\"}", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "request failed: timeout")
+              assert_eq!(.level, "error")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "json with level names"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "{\"level\":\"debug\",\"message\":\"cache hit\"}", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "cache hit")
+              assert_eq!(.level, "debug")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "access log with a 5xx status"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "1.2.3.4 - - [01/Jan/2027] \"GET / HTTP/1.1\" 502 157 \"-\"", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "1.2.3.4 - - [01/Jan/2027] \"GET / HTTP/1.1\" 502 157 \"-\"")
+              assert_eq!(.level, "error")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "the word errors alone is not an error"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "sync finished, 0 errors", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "sync finished, 0 errors")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "password in a query string"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "GET /login?password=hunter2&next=/", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "GET /login?password=[hidden]&next=/")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "password in json text"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "body {\"password\":\"hun ter2\",\"user\":\"a\"}", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "body {\"password\":[hidden],\"user\":\"a\"}")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "bearer token"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "Authorization header was Bearer abcdef1234567890", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "Authorization header was Bearer [hidden]")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "authorization header"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "Authorization: Bearer abcdef1234567890", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "Authorization: [hidden] [hidden]")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "password in a url"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "connecting to postgres://app:hunter2@db/app", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "connecting to postgres://app:[hidden]@db/app")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "jwt"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "token eyJaaaaaaaa.eyJaaaaaaaa.aaaaaaaa rejected", "source_type": "docker_logs", "container_name": "app-1", "label": {"com.docker.compose.service": "app"}, "timestamp": "2027-01-01T00:00:00Z"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.message, "token [hidden] rejected")
+              assert_eq!(.level, "info")
+              assert_eq!(.app, "app")
+              assert_eq!(.group, "apps")
+  - name: "quiet journal lines are dropped"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "Started Daily apt download activities.", "source_type": "journald", "PRIORITY": "6", "SYSLOG_IDENTIFIER": "systemd"}
+    no_outputs_from: [useful]
+  - name: "journal priority 3 is an error"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "Failed to start x.service", "source_type": "journald", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "systemd"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.level, "error")
+              assert_eq!(.app, "systemd")
+  - name: "cloudflared writes the level in the text"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "2027-01-01T00:00:00Z ERR Request failed error=\"no route to host\"", "source_type": "journald", "PRIORITY": "6", "SYSLOG_IDENTIFIER": "cloudflared"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.level, "error")
+  - name: "nextcloud level 3 is an error"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "{\"level\":3,\"app\":\"files\",\"message\":\"Locked\"}", "source_type": "file"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.level, "error")
+              assert_eq!(.message, "Locked")
+              assert_eq!(.app, "nextcloud")
+  - name: "nextcloud level 1 is info"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "{\"level\":1,\"app\":\"files\",\"message\":\"Login\"}", "source_type": "file"}
+    outputs:
+      - extract_from: useful
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.level, "info")
+  - name: "empty lines are dropped"
+    inputs:
+      - insert_at: clean
+        type: vrl
+        source: |
+          . = {"message": "", "source_type": "docker_logs", "container_name": "x"}
+    no_outputs_from: [useful]

@@ -1,0 +1,6 @@
+users:
+  - username: writer
+    password: "%{LOGS_WRITE_PASSWORD}"
+    url_map:
+      - src_paths: ["/insert/jsonline"]
+        url_prefix: "http://logs:9428"

@@ -1,0 +1,5 @@
+sources:
+  source_file:
+    type: file
+    include: ["${LOG_FILE}"]
+    read_from: end

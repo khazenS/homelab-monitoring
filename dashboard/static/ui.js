@@ -184,3 +184,13 @@ export function carousel(root) {
   setInterval(() => { if (page && document.documentElement.classList.contains("kiosk") && Date.now() - touched > 60000) go(0); }, 5000);
   go(Number(new URLSearchParams(location.search).get("page")) || 0, false);
 }
+
+// Shared by the logs page and the card on the main page.
+const pad = n => String(n).padStart(2, "0");
+const LOG_LEVELS = ["error", "warn", "info", "debug"];
+export const logKey = log => `${log._time}|${log._stream_id}|${log._msg}`;
+export const logLevel = log => LOG_LEVELS.includes(log.level) ? log.level : "info";
+export const logTime = time => {
+  const d = new Date(time), clock = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return d.toDateString() === new Date().toDateString() ? clock : `${d.toLocaleDateString("en-GB", {day: "numeric", month: "short"})} ${clock}`;
+};

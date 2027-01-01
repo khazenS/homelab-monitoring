@@ -46,6 +46,7 @@ flowchart LR
   NET --> C
   DB --> D[Dashboard]
   PIHOLE[Pi-hole API] --> D
+  LOGS[Log agents] -- HTTP --> GW[Gateway] --> VL[(VictoriaLogs)] --> D
   DB --> G[Grafana]
 ```
 
@@ -54,10 +55,20 @@ flowchart LR
 | `agents/` | Bash scripts on the servers. They read temperatures, power, SMART, ZFS, backup age and UPS voltage. |
 | `collector/` | Reads Uptime Kuma, measures latency to the internet and the router, runs an optional speed test. |
 | `dashboard/` | Python API and a plain JavaScript page. No packages to install, no build step. |
+| `agents/logs/` | [Vector](https://vector.dev) setup that sends Docker, journal and file logs from each machine. |
+| `logs/` | Gateway in front of the log store: agents can add logs but not read them. |
 | `grafana/` | One dashboard for looking further back in time. |
 | `demo/` | Simulator that writes a day of fake data. CI uses it to test the whole stack. |
 
 Alerts come from Uptime Kuma, not from this project.
+
+## Logs
+
+![Logs page](docs/logs.png)
+
+The main page shows the newest lines live. The logs page has the rest: you can filter by app, level and time, search in the text, and click a bar in the chart to see that moment. In the demo the password is `demo`.
+
+Apps send everything they print. System services are noisy, so only their warnings and errors are kept.
 
 ## Decisions
 
@@ -66,7 +77,10 @@ Alerts come from Uptime Kuma, not from this project.
 - **"The backup job ran" is not enough.** Backup cards also show when the newest copy was made.
 - **Backup results stay valid for 30 hours.** Uptime Kuma forgets daily push results when it restarts, and that looked like missing backups.
 - **Reading and writing use different accounts.** The dashboard cannot change data and the agents cannot read it. One gap is left: Proxmox sends its metrics over UDP, which has no password, so port 8089 must stay inside the local network.
-- **The dashboard has no login.** It is read-only and made for the home network. Do not expose it to the internet without a proxy that asks for one.
+- **Logs have a password, the rest does not.** Logs can contain names and addresses. Until you log in, the main page only shows how many errors there were. A login lasts 30 days and is extended while a page is open.
+- **Secrets are removed before they travel.** The agent hides passwords, tokens and keys on the machine that wrote them. It works with patterns, so it can miss an unusual format.
+- **Logs have two limits.** They are deleted after 14 days or when they reach 1 GB, whichever comes first.
+- **The main page has no login.** It is read-only and made for the home network. Do not expose it to the internet without a proxy that asks for one.
 - **One page, two layouts.** A tall portrait screen gets a fixed page that is scaled to fit without scrolling. Every other screen gets a fluid layout, where each card adapts to its own width with CSS container queries.
 
 ## Deployment
@@ -97,9 +111,16 @@ The homelab pulls, nothing pushes into it. If a download fails, it tries again o
 5. On the Raspberry Pi, create `pi-metrics.env` next to `pi-metrics.sh` and run the script every minute from cron.
 6. For automatic updates, clone the `live` branch to `/opt/homelab-monitoring`, copy the two files from `deploy/` that start with `homelab-update` to `/etc/systemd/system` and enable the timer.
 
+### Logs (optional)
+
+1. Set `COMPOSE_PROFILES=logs`, `LOGS_PASSWORD` and `LOGS_WRITE_PASSWORD` in `.env`, then run `docker compose up -d --build`.
+2. Copy `agents/logs` to every machine that should send logs. Create `/etc/log-agent.env` from the example and run `install.sh` as root. `install.sh remove` undoes it.
+
+The agent runs as root, because it reads the Docker socket. Logs travel over plain HTTP, so keep port 9428 inside the local network.
+
 ## Tests
 
-`make test` checks the rules (outages, disk health, backup age). CI also starts the full demo and fails if any section of the dashboard has no data.
+`make test` checks the rules (outages, disk health, backup age). `make test-agent` checks how the log agent finds levels and hides secrets. CI also starts the full demo and fails if any section has no data, if logs open without a password, or if no live log arrives.
 
 ## License
 

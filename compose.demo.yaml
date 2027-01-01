@@ -7,6 +7,9 @@ services:
 
   collector: !reset null
 
+  logs-gateway:
+    ports: !reset []
+
   simulator:
     build: { context: ., dockerfile: demo/Dockerfile }
     environment:
@@ -14,6 +17,8 @@ services:
       INFLUX_DB: homelab
       INFLUX_USER: writer
       INFLUX_PASSWORD: ${INFLUX_WRITE_PASSWORD}
+      LOGS_URL: http://logs-gateway:9428
+      LOGS_PASSWORD: ${LOGS_WRITE_PASSWORD}
     depends_on:
       influxdb: { condition: service_healthy }
 

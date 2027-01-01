@@ -1,0 +1,97 @@
+# Cleans the logs and sends them to the monitoring server.
+# install.sh adds the sources: docker.yaml, journal.yaml and file.yaml.
+data_dir: ${LOG_DATA_DIR:-/var/lib/log-agent}
+
+transforms:
+  clean:
+    type: remap
+    inputs: ["source_*"]
+    source: |
+      raw = strip_ansi_escape_codes(string(.message) ?? "")
+      source = .source_type
+      app = "unknown"
+      level = null
+
+      if source == "docker_logs" {
+        app = string(.label."com.docker.compose.service") ?? string(.container_name) ?? app
+      } else if source == "journald" {
+        app = string(.SYSLOG_IDENTIFIER) ?? string(._SYSTEMD_UNIT) ?? app
+        priority = to_int(string(.PRIORITY) ?? "6") ?? 6
+        level = if priority <= 3 { "error" } else if priority == 4 { "warn" } else { null }
+      } else {
+        app = get_env_var("LOG_FILE_APP") ?? app
+      }
+
+      text = raw
+      word = null
+      json = object(parse_json(raw) ?? null) ?? {}
+      if !is_empty(json) {
+        text = string(json.msg) ?? string(json.message) ?? raw
+        word = string(json.level) ?? string(json.severity) ?? null
+        number = int(json.level) ?? -1
+        if number >= 0 && source == "file" {
+          # Nextcloud counts from 0 (debug) to 4 (fatal)
+          word = if number >= 3 { "error" } else if number == 2 { "warn" } else if number == 1 { "info" } else { "debug" }
+        } else if number >= 0 {
+          # pino and bunyan count from 10 (trace) to 60 (fatal)
+          word = if number >= 50 { "error" } else if number == 40 { "warn" } else if number == 30 { "info" } else { "debug" }
+        }
+        error = string(json.err) ?? string(json.error) ?? ""
+        if error != "" { text = text + ": " + error }
+      }
+
+      if word == null {
+        start = slice(raw, 0, 160) ?? raw
+        found = parse_regex(start, r'(?i)\b(?:level|severity|lvl)["\s]*[=:]\s*"?(?P<w>[a-z]+)') ??
+          parse_regex(start, r'\b(?P<w>FATAL|PANIC|CRITICAL|ERROR|ERR|WARNING|WARN|WRN|INFO|INF|NOTICE|DEBUG|DBG|TRACE)\b') ??
+          parse_regex(start, r'(?i)\[(?P<w>fatal|critical|crit|alert|emerg|error|warning|warn|info|notice|note|debug)\]') ??
+          parse_regex(start, r'(?i)^(?P<w>panic|fatal|error|warning)\b[^a-z]') ?? {}
+        word = found.w
+      }
+      if word == null && match(raw, r'" 5\d\d \d+') { word = "error" }
+
+      if word != null {
+        word = downcase(to_string(word))
+        if includes(["fatal", "panic", "critical", "crit", "alert", "emerg", "error", "err"], word) { level = "error" }
+        else if includes(["warning", "warn", "wrn"], word) { level = "warn" }
+        else if includes(["debug", "dbg", "trace", "verbose"], word) { level = "debug" }
+        else if level == null { level = "info" }
+      }
+
+      if level == null { level = "info" }
+
+      # Secrets are removed here, before anything leaves this machine.
+      text = replace(text, r'eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*', "[hidden]")
+      text = replace(text, r'(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}', "$$1 [hidden]")
+      text = replace(text, r'(?i)((?:password|passwd|pwd|secret|token|api[_-]?key|authorization|cookie|signature)"?\s*[=:]\s*)("[^"]*"|[^\s"&,;]+)', "$$1[hidden]")
+      text = replace(text, r'(\w+://[^\s:/@]+):[^\s/@]+@', "$$1:[hidden]@")
+
+      . = {
+        "timestamp": .timestamp,
+        "message": slice(text, 0, 8000) ?? text,
+        "level": level,
+        "app": app,
+        "group": get_env_var("LOG_GROUP") ?? "apps",
+        "host": get_hostname() ?? "unknown",
+        "source": source
+      }
+
+  # Apps send everything they print. System services are noisy, so only their problems are kept.
+  useful:
+    type: filter
+    inputs: [clean]
+    condition: |
+      .message != "" && (includes(["warn", "error"], .level) || (.group == "apps" && .source != "journald"))
+
+sinks:
+  monitoring:
+    type: http
+    inputs: [useful]
+    uri: ${LOG_SERVER}/insert/jsonline?_stream_fields=group,app,host&_msg_field=message&_time_field=timestamp
+    compression: gzip
+    encoding: { codec: json }
+    framing: { method: newline_delimited }
+    auth: { strategy: basic, user: writer, password: "${LOG_PASSWORD}" }
+    batch: { timeout_secs: 0.5 }
+    # Keeps logs while the monitoring server is away. This is the smallest size Vector allows.
+    buffer: { type: disk, max_size: 268435488, when_full: drop_newest }

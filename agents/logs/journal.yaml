@@ -1,0 +1,6 @@
+sources:
+  source_journal:
+    type: journald
+    current_boot_only: true
+    since_now: true
+    exclude_units: [log-agent.service]

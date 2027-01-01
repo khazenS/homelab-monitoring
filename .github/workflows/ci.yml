@@ -17,6 +17,8 @@ jobs:
           fetch-depth: 0
       - name: Unit tests
         run: make test
+      - name: Log agent rules
+        run: make test-agent
       - name: Shell scripts
         run: make lint
       - name: No secrets in the repository

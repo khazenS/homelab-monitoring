@@ -69,6 +69,8 @@ services:
       PIHOLE_URL: ${PIHOLE_URL:-}
       PIHOLE_PASSWORD: ${PIHOLE_PASSWORD:-}
       GRAFANA_URL: ${GRAFANA_URL:-}
+      LOGS_URL: http://logs:9428
+      LOGS_PASSWORD: ${LOGS_PASSWORD:-}
     volumes:
       - ./config.toml:/config/config.toml:ro
     depends_on:
@@ -96,6 +98,47 @@ services:
     depends_on:
       influxdb: { condition: service_healthy }
 
+  # Logs are optional: COMPOSE_PROFILES=logs in .env starts the two services below.
+  logs:
+    image: victoriametrics/victoria-logs:v1.57.0@sha256:371f181146fcf9c3797f9f0a5dbbde2acf202def80529c455b8e889875ab6e3a
+    profiles: [logs]
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - -storageDataPath=/data
+      - -retentionPeriod=14d
+      - -retention.maxDiskSpaceUsageBytes=1GB
+      - -memory.allowedBytes=128MB
+    mem_limit: 384m
+    volumes:
+      - logs_data:/data
+
+  # The only way in from the network. It accepts new logs and cannot read them.
+  logs-gateway:
+    image: victoriametrics/vmauth:v1.159.0@sha256:67f64c6321c1703cb9c0f80e65c5ba337ff620c2b995c9feb3ccf75281ae3666
+    profiles: [logs]
+    restart: unless-stopped
+    logging: *logging
+    # An empty password would let anyone on the network write.
+    entrypoint: ["sh", "-c", "[ -n \"$$LOGS_WRITE_PASSWORD\" ] || { echo 'set LOGS_WRITE_PASSWORD in .env'; exit 1; }; exec /vmauth-prod \"$$@\"", "gateway"]
+    command:
+      - -auth.config=/gateway.yml
+      - -httpListenAddr=:9428
+      - -httpInternalListenAddr=127.0.0.1:8427
+    mem_limit: 128m
+    ports:
+      - "9428:9428"
+    environment:
+      LOGS_WRITE_PASSWORD: ${LOGS_WRITE_PASSWORD:-}
+    volumes:
+      - ./logs/gateway.yml:/gateway.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://logs:9428/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
 volumes:
   influxdb_data:
+  logs_data:
   grafana_data:

@@ -1,0 +1,20 @@
+[Unit]
+Description=Send logs to the monitoring server
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/log-agent.env
+Environment=VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true
+ExecStart=/usr/local/bin/vector --quiet --config-dir /etc/log-agent
+Restart=always
+RestartSec=10
+StateDirectory=log-agent
+MemoryMax=256M
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

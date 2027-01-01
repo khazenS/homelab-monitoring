@@ -1,7 +1,7 @@
 .logs{max-width:1400px;margin:0 auto;padding:clamp(18px,3vw,36px) clamp(12px,3vw,32px) 40px;isolation:isolate}
 .logs [hidden]{display:none!important}
-.logs button,.logs input{font:inherit;color:inherit}
-.logs button{cursor:pointer;background:none;border:0}
+:where(.logs) :is(button,input){font:inherit;color:inherit}
+:where(.logs) button{cursor:pointer;background:none;border:0}
 .logs :is(button,input,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lhead{display:flex;justify-content:space-between;align-items:flex-end;margin:0 6px 18px}
 .lhead .title{font-size:clamp(38px,5vw,56px)}
@@ -19,9 +19,6 @@
 #search::placeholder{color:var(--label3)}
 
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px} #search{flex:1 1 220px}
-.seg{display:flex;padding:3px;border-radius:13px;background:var(--fill);border:1px solid var(--stroke)}
-.seg button{height:30px;padding:0 13px;border-radius:10px;font-size:14px;font-weight:600;color:var(--label2);white-space:nowrap}
-.seg button:hover{color:var(--label)} .seg button.on{background:rgba(255,255,255,.11);color:var(--label)}
 
 .chart,.list{border-radius:22px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .chart{padding:14px 18px 10px}

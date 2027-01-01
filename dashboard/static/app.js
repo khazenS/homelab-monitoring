@@ -36,6 +36,11 @@ function build(s) {
   const pages = [...(layout.logs ? ["Server"] : []), "Network", "DNS"];
   $("#stage").innerHTML = `<div class="light"></div>
 <div class="head"><div class="title">Homelab</div><div class="clock"><b id="time"></b><span id="date"></span></div></div>
+<div class="row2"><div class="glass card"><div class="hd"><b>${escapeHtml(layout.pi)}</b><span class="badge" id="voltage"></span></div>
+  <div class="q4">${[["temp", "Temperature", "°C"], ["cpu", "CPU", "%"], ["mem", "Memory", "%"], ["disk", "Disk", "%"]].map(([id, title, unit]) =>
+    `<div><span class="cap">${title}</span><b><span id="pi-${id}">–</span><span class="unit">${unit}</span></b></div>`).join("")}</div></div>
+<div class="glass card"><div class="hd"><b>UPS</b><span class="upst" id="ups-state"></span></div>
+  <div class="q2"><div><span class="cap">Mains line</span><b><span id="mains">–</span><span class="unit">V</span></b></div><div><span class="cap">Battery</span><b><span id="battery">–</span><span class="unit">V</span></b></div></div></div></div>
 ${layout.logs ? "" : `<div class="glass host">${server}</div>`}
 <div class="glass hero ${layout.logs ? "all" : ""}"><div class="car"><div class="trk">${layout.logs ? server : ""}
 ${page("online", "%", "online, 24 h", [metric("ping", BLUE, "Internet", "latency", "ms"), metric("gateway", STEEL, "Gateway", "local latency", "ms"),
@@ -45,12 +50,8 @@ ${page("blocked-pct", "%", "blocked, 24 h", [metric("blocked", BLUE, "Blocked", 
     metric("queries", GREEN, "All queries", "last 24 h"), metric("clients", GREY, "Clients", "using Pi-hole", "", false)],
   [card("top-domain", "Most blocked", "", "small"), card("top-client", "Busiest client", "", true), card("list", "Blocklist"), card("dns-ms", "DNS response", "ms")])}
 </div></div><div class="dots">${pages.map(name => `<button aria-label="${name}"></button>`).join("")}</div></div>
-${layout.logs ? `<div class="glass card lc"><div class="hd"><b>Logs</b><a class="logl" href="/logs"><i></i><span id="logs-text"></span></a><a class="more" href="/logs">More ›</a></div><div class="ll"></div></div>` : ""}
-<div class="row2"><div class="glass card"><div class="hd"><b>${escapeHtml(layout.pi)}</b><span class="badge" id="voltage"></span></div>
-  <div class="q4">${[["temp", "Temperature", "°C"], ["cpu", "CPU", "%"], ["mem", "Memory", "%"], ["disk", "Disk", "%"]].map(([id, title, unit]) =>
-    `<div><span class="cap">${title}</span><b><span id="pi-${id}">–</span><span class="unit">${unit}</span></b></div>`).join("")}</div></div>
-<div class="glass card"><div class="hd"><b>UPS</b><span class="upst" id="ups-state"></span></div>
-  <div class="q2"><div><span class="cap">Mains line</span><b><span id="mains">–</span><span class="unit">V</span></b></div><div><span class="cap">Battery</span><b><span id="battery">–</span><span class="unit">V</span></b></div></div></div></div>
+${layout.logs ? `<div class="glass card lc"><div class="hd"><b>Logs</b><a class="logl" href="/logs"><i></i><span id="logs-text"></span></a><a class="more" href="/logs">More ›</a></div>
+<div class="lf">${["group", "level", "range"].map(name => `<div class="seg" data-filter="${name}"></div>`).join("")}</div><div class="lb"><div class="ll"></div></div></div>` : ""}
 <div class="sgs"><div class="pill" id="summary"><i></i><span class="cnt"></span><span id="summary-text"></span></div>
 ${[...groups].map(([name, list]) => `<section class="sg" style="--n:${Math.min(4, list.length)}"><h2 class="sgh">${escapeHtml(name)}</h2><div class="tiles">${list.map(tile).join("")}</div></section>`).join("")}</div>
 <div class="glass ct"><div class="hd"><b>Containers</b></div><div class="cg">${[0, half].map(from => `<div><div class="cr h"><span></span><span>CPU</span><span>Memory</span><span>Disk</span></div>

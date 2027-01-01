@@ -194,3 +194,10 @@ export const logTime = time => {
   const d = new Date(time), clock = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   return d.toDateString() === new Date().toDateString() ? clock : `${d.toLocaleDateString("en-GB", {day: "numeric", month: "short"})} ${clock}`;
 };
+export const LOG_FILTERS = {
+  group: [["", "All"], ["apps", "Apps"], ["homelab", "Homelab"]],
+  level: [["", "All levels"], ["error,warn", "Problems"], ["error", "Errors"], ["warn", "Warnings"]],
+  range: [["15m", "15 min"], ["1h", "1 h"], ["6h", "6 h"], ["24h", "24 h"], ["7d", "7 days"]],
+};
+export const filterButtons = (choices, current) => choices.map(([value, text]) =>
+  `<button type="button" data-value="${value}" class="${value === current ? "on" : ""}" aria-pressed="${value === current}">${text}</button>`).join("");

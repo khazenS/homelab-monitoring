@@ -66,7 +66,7 @@ Alerts come from Uptime Kuma, not from this project.
 
 ![Logs page](docs/logs.png)
 
-The main page shows the newest lines live. The logs page has the rest: you can filter by app, level and time, search in the text, and click a bar in the chart to see that moment. In the demo the password is `demo`.
+The main page shows the newest lines live, with quick filters for group, level and time. The logs page has the rest: you can filter by app, level and time, search in the text, and click a bar in the chart to see that moment. In the demo the password is `demo`.
 
 Apps send everything they print. System services are noisy, so only their warnings and errors are kept.
 

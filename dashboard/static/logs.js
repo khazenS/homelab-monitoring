@@ -1,11 +1,6 @@
-import {$, $$, escapeHtml, format, logKey as keyOf, logLevel as level, logTime as when} from "/ui.js";
+import {$, $$, LOG_FILTERS, escapeHtml, filterButtons, format, logKey as keyOf, logLevel as level, logTime as when} from "/ui.js";
 
 const LEVELS = ["error", "warn", "info", "debug"];
-const CHOICES = {
-  group: [["apps", "Apps"], ["homelab", "Homelab"], ["", "All"]],
-  level: [["", "All levels"], ["error,warn", "Problems"], ["error", "Errors"]],
-  range: [["15m", "15 min"], ["1h", "1 h"], ["6h", "6 h"], ["24h", "24 h"], ["7d", "7 days"]],
-};
 const RANGE_TEXT = {"15m": "last 15 minutes", "1h": "last hour", "6h": "last 6 hours", "24h": "last 24 hours", "7d": "last 7 days"};
 const MAX_ROWS = 2000;
 
@@ -102,9 +97,9 @@ function showApps(apps) {
 }
 
 function showFilters() {
-  for (const [name, choices] of Object.entries(CHOICES)) {
+  for (const [name, choices] of Object.entries(LOG_FILTERS)) {
     const current = name === "range" && fixed() ? null : filters[name];
-    $("#" + name).innerHTML = choices.map(([value, text]) => `<button type="button" data-value="${value}" class="${value === current ? "on" : ""}" aria-pressed="${value === current}">${text}</button>`).join("");
+    $("#" + name).innerHTML = filterButtons(choices, current);
   }
   if (document.activeElement !== $("#search")) $("#search").value = filters.q;
 }
@@ -174,7 +169,7 @@ function change(next) {
   load();
 }
 
-for (const name of Object.keys(CHOICES)) $("#" + name).addEventListener("click", event => {
+for (const name of Object.keys(LOG_FILTERS)) $("#" + name).addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   change({[name]: button.dataset.value, ...(name === "group" ? {app: ""} : {}), ...(name === "range" ? {start: "", end: ""} : {})});
